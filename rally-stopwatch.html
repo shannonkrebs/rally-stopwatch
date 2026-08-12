@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Rally Stop Watch</title>
+<style>
+  :root{
+    --bg:#0B0D10;
+    --surface:#15181D;
+    --surface-alt:#1B1F26;
+    --divider:#262B33;
+    --text:#F5F7FA;
+    --muted:#7C8695;
+    --accent:#FF5A1F;
+    --accent-active:#CC3F12;
+    --amber:#F2A93B;
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    height:100%;
+    overscroll-behavior-y:contain;
+  }
+
+  body{
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+    min-height:100dvh;
+  }
+
+  .app{
+    width:100%;
+    max-width:520px;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    min-height:100dvh;
+    padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+  }
+
+  header{
+    padding:20px 20px 8px;
+    text-align:center;
+  }
+
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+
+  /* Timing tower clock */
+  .tower{
+    margin:14px 16px 18px;
+    background:var(--surface);
+    border:1px solid var(--divider);
+    border-radius:14px;
+    padding:22px 12px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), inset 0 2px 10px rgba(0,0,0,0.55);
+    text-align:center;
+  }
+
+  .clock{
+    font-family:var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-weight:600;
+    line-height:1;
+    letter-spacing:0.01em;
+    white-space:nowrap;
+  }
+
+  .clock .hms{
+    font-size:clamp(2.6rem, 13vw, 3.6rem);
+    color:var(--text);
+  }
+
+  .clock .tenth{
+    font-size:clamp(1.5rem, 7vw, 2rem);
+    color:var(--amber);
+  }
+
+  .date-line{
+    margin-top:8px;
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.08em;
+    color:var(--muted);
+  }
+
+  /* STOP button */
+  .stop-wrap{
+    padding:0 16px;
+  }
+
+  #stopBtn{
+    width:100%;
+    min-height:104px;
+    border:none;
+    border-radius:16px;
+    background:var(--accent);
+    color:#1A0900;
+    font-family:var(--sans);
+    font-weight:800;
+    font-size:clamp(1.6rem, 8vw, 2.1rem);
+    letter-spacing:.06em;
+    cursor:pointer;
+    box-shadow: 0 6px 0 var(--accent-active), 0 10px 18px rgba(255,90,31,0.25);
+    transition: transform .04s ease, box-shadow .04s ease;
+    touch-action:manipulation;
+  }
+
+  #stopBtn:active{
+    transform:translateY(6px);
+    box-shadow: 0 0 0 var(--accent-active), 0 4px 10px rgba(255,90,31,0.2);
+  }
+
+  .hint{
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    margin:10px 0 4px;
+  }
+
+  /* Splits list */
+  .list-section{
+    flex:1;
+    margin-top:18px;
+    padding:0 16px 24px;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+
+  .list-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 2px 8px;
+    border-bottom:1px solid var(--divider);
+    gap:8px;
+  }
+
+  .list-header .eyebrow{padding:0;}
+
+  .list-actions{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+
+  #clearAllBtn, #saveCsvBtn{
+    background:none;
+    border:none;
+    color:var(--muted);
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    padding:6px 4px;
+    cursor:pointer;
+  }
+  #saveCsvBtn{color:var(--amber);}
+  #clearAllBtn:active{color:var(--accent);}
+  #saveCsvBtn:active{color:var(--accent);}
+  #clearAllBtn[hidden], #saveCsvBtn[hidden]{display:none;}
+
+  #splitList{
+    list-style:none;
+    margin:0;
+    padding:0;
+    overflow-y:auto;
+  }
+
+  #splitList li{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:14px 6px;
+    border-bottom:1px solid var(--divider);
+  }
+
+  .split-index{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--muted);
+    width:28px;
+    flex-shrink:0;
+  }
+
+  .split-time{
+    flex:1;
+    min-width:0;
+  }
+
+  .split-time .t{
+    font-family:var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size:20px;
+    font-weight:600;
+  }
+
+  .split-time .t .tenth{color:var(--amber);}
+
+  .split-time .d{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--muted);
+    margin-top:2px;
+  }
+
+  .note-input{
+    display:block;
+    width:100%;
+    margin-top:8px;
+    background:var(--surface-alt);
+    border:1px solid var(--divider);
+    border-radius:8px;
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:14px;
+    padding:8px 10px;
+  }
+  .note-input::placeholder{color:var(--muted);}
+  .note-input:focus{outline:none; border-color:var(--amber);}
+
+  #splitList li{align-items:flex-start;}
+
+  .del-btn{
+    flex-shrink:0;
+    width:36px;
+    height:36px;
+    border-radius:10px;
+    border:1px solid var(--divider);
+    background:var(--surface-alt);
+    color:var(--muted);
+    font-size:18px;
+    line-height:1;
+    cursor:pointer;
+    margin-top:2px;
+  }
+  .del-btn:active{
+    background:var(--accent);
+    color:#1A0900;
+    border-color:var(--accent);
+  }
+
+  .empty-state{
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    padding:32px 20px;
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="eyebrow">Rally Stop Watch</div>
+    </header>
+
+    <div class="tower">
+      <div class="clock" id="clockDisplay">
+        <span class="hms">00:00:00</span><span class="tenth">.0</span>
+      </div>
+      <div class="date-line" id="dateLine">&nbsp;</div>
+    </div>
+
+    <div class="stop-wrap">
+      <button id="stopBtn" type="button">STOP</button>
+    </div>
+    <div class="hint">Press to log the current time</div>
+
+    <div class="list-section">
+      <div class="list-header">
+        <span class="eyebrow" id="splitCount">0 Splits</span>
+        <div class="list-actions">
+          <button id="saveCsvBtn" type="button" hidden>Save CSV</button>
+          <button id="clearAllBtn" type="button" hidden>Clear all</button>
+        </div>
+      </div>
+      <ul id="splitList"></ul>
+      <div class="empty-state" id="emptyState">No times recorded yet — press STOP to log one.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+
+  var clockDisplay = document.getElementById('clockDisplay');
+  var dateLine = document.getElementById('dateLine');
+  var stopBtn = document.getElementById('stopBtn');
+  var splitList = document.getElementById('splitList');
+  var emptyState = document.getElementById('emptyState');
+  var splitCount = document.getElementById('splitCount');
+  var clearAllBtn = document.getElementById('clearAllBtn');
+  var saveCsvBtn = document.getElementById('saveCsvBtn');
+
+  var STORAGE_KEY = 'rallyStopWatch.splits.v1';
+
+  var WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function pad(n, len){
+    len = len || 2;
+    var s = String(n);
+    while (s.length < len) s = '0' + s;
+    return s;
+  }
+
+  function timeParts(date){
+    return {
+      hh: pad(date.getHours()),
+      mm: pad(date.getMinutes()),
+      ss: pad(date.getSeconds()),
+      t: Math.floor(date.getMilliseconds() / 100)
+    };
+  }
+
+  function dateLabel(date){
+    return WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()] + ' ' + date.getFullYear();
+  }
+
+  function renderClockHTML(p){
+    return '<span class="hms">' + p.hh + ':' + p.mm + ':' + p.ss + '</span><span class="tenth">.' + p.t + '</span>';
+  }
+
+  function updateClock(){
+    var now = new Date();
+    clockDisplay.innerHTML = renderClockHTML(timeParts(now));
+    dateLine.textContent = dateLabel(now);
+  }
+
+  updateClock();
+  setInterval(updateClock, 100);
+
+  // ---- Persistence ----
+  function loadSplits(){
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed;
+    } catch (e){
+      console.warn('Could not load saved times:', e);
+      return [];
+    }
+  }
+
+  function saveSplits(){
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(splits));
+    } catch (e){
+      console.warn('Could not save times to this device:', e);
+    }
+  }
+
+  // ---- Splits ----
+  var splits = loadSplits();
+  var nextId = splits.reduce(function(max, s){ return Math.max(max, s.id); }, 0) + 1;
+
+  function refreshEmptyState(){
+    var has = splits.length > 0;
+    emptyState.hidden = has;
+    splitList.hidden = !has;
+    clearAllBtn.hidden = !has;
+    saveCsvBtn.hidden = !has;
+    splitCount.textContent = splits.length + (splits.length === 1 ? ' Split' : ' Splits');
+  }
+
+  function renderList(){
+    splitList.innerHTML = '';
+    // newest first
+    for (var i = splits.length - 1; i >= 0; i--){
+      splitList.appendChild(buildRow(splits[i], i + 1));
+    }
+    refreshEmptyState();
+  }
+
+  function buildRow(entry, seq){
+    var li = document.createElement('li');
+    li.dataset.id = entry.id;
+
+    var idxEl = document.createElement('div');
+    idxEl.className = 'split-index';
+    idxEl.textContent = '#' + seq;
+
+    var timeWrap = document.createElement('div');
+    timeWrap.className = 'split-time';
+
+    var p = entry.parts;
+    var tEl = document.createElement('div');
+    tEl.className = 't';
+    tEl.innerHTML = p.hh + ':' + p.mm + ':' + p.ss + '<span class="tenth">.' + p.t + '</span>';
+
+    var dEl = document.createElement('div');
+    dEl.className = 'd';
+    dEl.textContent = entry.dateLabel;
+
+    var noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.className = 'note-input';
+    noteInput.placeholder = 'Add note (e.g. car number, checkpoint)…';
+    noteInput.value = entry.note || '';
+    noteInput.setAttribute('aria-label', 'Note for this time');
+    noteInput.addEventListener('input', function(){
+      entry.note = noteInput.value;
+      saveSplits();
+    });
+
+    timeWrap.appendChild(tEl);
+    timeWrap.appendChild(dEl);
+    timeWrap.appendChild(noteInput);
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'del-btn';
+    delBtn.setAttribute('aria-label', 'Delete this time');
+    delBtn.textContent = '\u00D7';
+    delBtn.addEventListener('click', function(){
+      var hasNote = entry.note && entry.note.trim().length > 0;
+      if (hasNote){
+        if (!confirm('This time has a note attached:\n\n"' + entry.note + '"\n\nDelete it anyway?')) return;
+      }
+      removeSplit(entry.id);
+    });
+
+    li.appendChild(idxEl);
+    li.appendChild(timeWrap);
+    li.appendChild(delBtn);
+    return li;
+  }
+
+  function addSplit(){
+    var now = new Date();
+    splits.push({
+      id: nextId++,
+      parts: timeParts(now),
+      dateLabel: dateLabel(now),
+      iso: now.toISOString(),
+      note: ''
+    });
+    saveSplits();
+    renderList();
+  }
+
+  function removeSplit(id){
+    splits = splits.filter(function(s){ return s.id !== id; });
+    saveSplits();
+    renderList();
+  }
+
+  stopBtn.addEventListener('click', addSplit);
+
+  clearAllBtn.addEventListener('click', function(){
+    if (splits.length === 0) return;
+    if (confirm('Clear all recorded times? This cannot be undone.')){
+      splits = [];
+      saveSplits();
+      renderList();
+    }
+  });
+
+  // ---- CSV export ----
+  function csvEscape(value){
+    var s = String(value == null ? '' : value);
+    if (/[",\n]/.test(s)){
+      s = '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function buildCsv(){
+    var rows = [['Seq', 'Time', 'Date', 'Timestamp (ISO)', 'Note']];
+    splits.forEach(function(entry, i){
+      var p = entry.parts;
+      rows.push([
+        i + 1,
+        p.hh + ':' + p.mm + ':' + p.ss + '.' + p.t,
+        entry.dateLabel,
+        entry.iso || '',
+        entry.note || ''
+      ]);
+    });
+    return rows.map(function(row){
+      return row.map(csvEscape).join(',');
+    }).join('\r\n');
+  }
+
+  function downloadCsv(){
+    if (splits.length === 0) return;
+    var csv = buildCsv();
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var now = new Date();
+    var filename = 'rally-stopwatch_' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+      + '_' + pad(now.getHours()) + pad(now.getMinutes()) + '.csv';
+
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  saveCsvBtn.addEventListener('click', downloadCsv);
+
+  renderList();
+})();
+</script>
+</body>
+</html>
